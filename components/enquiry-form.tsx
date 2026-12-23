@@ -8,6 +8,7 @@ import { Field, FieldGroup, FieldLabel, FieldDescription } from "@/components/ui
 import { InquiryCaptchaField } from "@/components/inquiry-captcha-field"
 import {inquiryTypes} from '@/lib/inquiry-business.mjs'
 import {useSiteLanguage} from '@/components/site-copy'
+import {translateStatic} from '@/lib/i18n-locales'
 
 type EnquiryProduct = {
   slug: string
@@ -23,7 +24,7 @@ export function EnquiryForm({
   defaultType?: string
   products: EnquiryProduct[]
 }) {
-  const {locale}=useSiteLanguage(); const zh=locale.startsWith('zh'); const t=(en:string,cn:string)=>zh?cn:en
+  const {locale}=useSiteLanguage(); const t=(en:string,cn:string)=>translateStatic(locale,en,cn)
   const [notice, setNotice] = useState("")
   const [noticeKind,setNoticeKind]=useState<'success'|'error'>('success')
   const [pending, setPending] = useState(false)
@@ -54,7 +55,7 @@ export function EnquiryForm({
 
         <div className="grid gap-6 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="email">Email</FieldLabel>
+            <FieldLabel htmlFor="email">{t('Email','邮箱')}</FieldLabel>
             <Input id="email" name="email" type="email" required maxLength={254} autoComplete="email" placeholder="you@company.com" />
           </Field>
           <Field>
@@ -68,7 +69,7 @@ export function EnquiryForm({
           <select id="inquiryType" name="inquiryType" required defaultValue={defaultType==='ODM'?'OEM':inquiryTypes.includes(defaultType || '') ? defaultType : ''}
             className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
             <option value="" disabled>{t('Select an inquiry type','请选择询盘类型')}</option>
-            {inquiryTypes.map(type => <option key={type} value={type}>{zh?({'Product purchase':'产品采购','OEM':'定牌生产','Contract manufacturing':'配件代工'} as Record<string,string>)[type]||type:type}</option>)}
+            {inquiryTypes.map(type => <option key={type} value={type}>{t(type,({'Product purchase':'产品采购','OEM':'定牌生产','Contract manufacturing':'配件代工'} as Record<string,string>)[type]||type)}</option>)}
           </select>
         </Field>
 
