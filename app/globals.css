@@ -433,7 +433,7 @@
 .desktop-navigation{display:flex}
 .header-tools{display:flex;align-items:center;gap:3px;flex-shrink:0}
 .header-tool{display:inline-flex;width:44px;height:44px;align-items:center;justify-content:center;color:#153c55;border-radius:4px}
-.header-tools select{height:44px;max-width:60px;background:transparent;color:#153c55;font-size:14px;font-weight:600;cursor:pointer}
+.header-tools select{height:44px;max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 4px;background:transparent;color:#153c55;font-size:14px;font-weight:600;cursor:pointer}
 .header-tool:hover{background:#edf4f7}
 .mobile-menu-toggle{display:none}
 .compact-page-heading .meeting-breadcrumb{margin-bottom:8px}
@@ -514,7 +514,7 @@
 .feedback-header .brand-lockup{gap:0}
 .feedback-footer .brand-symbol{width:100px;height:90px}
 .feedback-hero .banner-mobile-copy p,.feedback-hero .banner-mobile-copy h1{font:inherit;line-height:1.2;margin:0}
-@media(max-width:767px){.feedback-header-row{padding:0 8px;gap:0}.feedback-header .brand-symbol{width:100px;height:90px}.feedback-header .brand-name{font-size:15px}.feedback-header .header-tool{width:32px}.feedback-header .header-tools select{max-width:43px}}
+@media(max-width:767px){.feedback-header-row{padding:0 8px;gap:2px}.feedback-header .brand-symbol{width:82px;height:74px}.feedback-header .brand-name{font-size:14px}.feedback-header .header-tool{width:34px}.feedback-header .header-tools select{max-width:68px;font-size:12px}}
 
 @media(min-width:768px){.feedback-slide-brand .banner-mobile-copy{position:absolute;top:22%;left:6%;width:39%;height:auto;clip:auto;margin:0;padding:0;overflow:visible;white-space:normal;color:#123d61;font-size:clamp(26px,3.2vw,54px);font-weight:650;line-height:1.2;letter-spacing:-.025em}}
 .product-stage.integrated-product-gallery{height:auto;padding-bottom:0}
