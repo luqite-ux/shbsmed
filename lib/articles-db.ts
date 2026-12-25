@@ -26,17 +26,58 @@ function sortByNewest(articles:Article[]):Article[]{
   return rightTime-leftTime
  })
 }
+const CACHE_TTL_MS = 5 * 60 * 1000
+const ARTICLE_LIST_SELECT = 'id,slug,category_slug,placement_keys,title,title_en,title_i18n,excerpt,excerpt_en,excerpt_i18n,featured_image,published_at,created_at,updated_at,sort_order'
+const ARTICLE_DETAIL_SELECT = `${ARTICLE_LIST_SELECT},content,content_en,content_i18n`
+const articleCache = new Map<string, { value: any[]; expiresAt: number }>()
+const articleInflight = new Map<string, Promise<any[]>>()
+
+async function fetchPublishedArticleRows(tenant: string, db: NonNullable<ReturnType<typeof getSupabaseClient>>) {
+ const key = `articles:${tenant}`
+ const now = Date.now()
+ const hit = articleCache.get(key)
+ if (hit && hit.expiresAt > now) return hit.value
+ const inflight = articleInflight.get(key)
+ if (inflight) return inflight
+ const p = (async () => {
+  const {data,error}=await db.from('articles').select(ARTICLE_LIST_SELECT).eq('tenant_id',tenant).eq('is_published',true).order('sort_order').order('published_at',{ascending:false,nullsFirst:false}).order('id')
+  if(error)throw new Error('Updates service is unavailable')
+  const rows = data || []
+  articleCache.set(key, { value: rows, expiresAt: Date.now() + CACHE_TTL_MS })
+  return rows
+ })().finally(() => articleInflight.delete(key))
+ articleInflight.set(key, p)
+ return p
+}
+
+function mapArticleRow(a:any,locale:string,localized:(v:unknown,r:string)=>any):Article{
+ return {slug:a.slug,category:articleCategory(a),title:localized(a.title_i18n,locale)||a.title_en||a.title||'',excerpt:localized(a.excerpt_i18n,locale)||a.excerpt_en||a.excerpt||'',content:(a.content_i18n||a.content_en||a.content)?sanitizeHtml(localized(a.content_i18n,locale)||a.content_en||a.content||'',{allowedTags:sanitizeHtml.defaults.allowedTags.concat(['img']),allowedAttributes:{...sanitizeHtml.defaults.allowedAttributes,img:['src','alt','width','height','loading']},allowedSchemes:['https','mailto','tel'],allowProtocolRelative:false}):'',publishedAt:a.published_at||a.created_at,updatedAt:a.updated_at||a.published_at||a.created_at,image:a.featured_image||undefined}
+}
+
 export async function getPublishedArticles(language?:string):Promise<Article[]>{
  const locale=language||await currentLocale()
  const {defaultLocale}=await siteLanguages()
  const localized=(value:unknown,requested:string)=>localizeValue(value,requested,defaultLocale)
  const db=getSupabaseClient(),tenant=process.env.NEXT_PUBLIC_TENANT_ID
  if(!db||!tenant)return[]
- const {data,error}=await db.from('articles').select('*').eq('tenant_id',tenant).eq('is_published',true).order('sort_order').order('published_at',{ascending:false,nullsFirst:false}).order('id')
- if(error)throw new Error('Updates service is unavailable')
- const existing=(data||[]).map((a:any)=>({slug:a.slug,category:articleCategory(a),title:localized(a.title_i18n,locale)||a.title_en||a.title||'',excerpt:localized(a.excerpt_i18n,locale)||a.excerpt_en||a.excerpt||'',content:sanitizeHtml(localized(a.content_i18n,locale)||a.content_en||a.content||'',{allowedTags:sanitizeHtml.defaults.allowedTags.concat(['img']),allowedAttributes:{...sanitizeHtml.defaults.allowedAttributes,img:['src','alt','width','height','loading']},allowedSchemes:['https','mailto','tel'],allowProtocolRelative:false}),publishedAt:a.published_at||a.created_at,updatedAt:a.updated_at||a.published_at||a.created_at,image:a.featured_image||undefined}))
+ const data=await fetchPublishedArticleRows(tenant,db)
+ const existing=data.map((a:any)=>mapArticleRow(a,locale,localized))
  const feedbackArticles=getFeedbackArticles(locale)
  const merged=(['preview','production'].includes(process.env.VERCEL_ENV ?? ''))?[...feedbackArticles,...existing.filter((a:Article)=>!feedbackArticles.some(p=>p.slug===a.slug))]:existing
  return sortByNewest(merged)
 }
-export async function getArticleBySlug(slug:string,language?:string){return (await getPublishedArticles(language)).find(a=>a.slug===slug)}
+export async function getArticleBySlug(slug:string,language?:string){
+ const locale=language||await currentLocale()
+ const feedback=getFeedbackArticles(locale)
+ if(['preview','production'].includes(process.env.VERCEL_ENV ?? '')){
+  const hit=feedback.find(a=>a.slug===slug)
+  if(hit)return hit
+ }
+ const db=getSupabaseClient(),tenant=process.env.NEXT_PUBLIC_TENANT_ID
+ if(!db||!tenant)return undefined
+ const {defaultLocale}=await siteLanguages()
+ const localized=(value:unknown,requested:string)=>localizeValue(value,requested,defaultLocale)
+ const {data,error}=await db.from('articles').select(ARTICLE_DETAIL_SELECT).eq('tenant_id',tenant).eq('is_published',true).eq('slug',slug).maybeSingle()
+ if(error)throw new Error('Updates service is unavailable')
+ return data?mapArticleRow(data,locale,localized):undefined
+}
